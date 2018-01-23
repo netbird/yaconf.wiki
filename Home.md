@@ -24,6 +24,27 @@ yaconf在一台机器上只有一套配置。那么如果一台测试机同时�
 ### 读取的方式
 改造Yaconf::get方法，如果是测试场景YACONF_G(istest)，则优先读取test_ini_containers的内容，如果没内容则再从ini_containers查找。
 
+### 练习
+ 
+```php
+yaconf配置文件内容
+     extension = yaconf.so
+     yaconf.directory='/Users/fuyuan1/work_soft/yaconf_dir'
+     yaconf.check_delay=2
+     yaconf.istest=1  //测试环境生效
+
+在/Users/fuyuan1/work_soft/yaconf_dir里面添加testconf.ini文件：
+内容如下：
+    directory="/Users/fuyuan1/work_soft/yaconf_dir_test" 
+    (测试文件目录读取)现在是简单配置，以后写成数组配置，
+     暂时在扩展开发中没找到例子，所以放在了这里
+    
+/Users/fuyuan1/work_soft/yaconf_dir_test目录存放测试配置文件test.ini
+内容如下：
+abc="hello abcdefg"
+
+```
+
 ### 回收资源
 参照例子，在M_SHUTDOWN中销毁test_ini_containers，准备增加R_SHUTDOWN方法，在里面销毁从R_INIT中创建的test_ini_containers的空间。
 
