@@ -47,7 +47,7 @@ yaconf.istest=1
 yaconf.directory_test='/tmp/yaconf_dir_test'
 ````
 #### INI Files
-/tmp/yaconf_dir目录下 foo.ini
+/tmp/yaconf_dir目录下
 test.ini
 ````ini
 abc="yaconf"
