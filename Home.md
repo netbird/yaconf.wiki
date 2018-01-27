@@ -1,54 +1,79 @@
-### 练习目标
->* 在CLI模式下，一个正在运行的程序，如何更新yaconf的内容。
->* 同一台机器，是否可以根据host和port加载不通的配置文件，(目前仅实现测试模式下，加载一个测试目录)
+# 练习说明
 
-## 添加update方法
-```
-(纯粹为了测试,写着玩)
-yaconf的运行机制是在MINIT创建配置，在RINIT的时候更新检测配置信息。那么在CLI模式下，只执行一次RINIT怎么办。
-刚入门，所以照猫画虎添加了一个update方法，纯粹练习用。
-适合在没有RINIT触发更新配置的情况下，可以在代码中通过执行Yaconf::update()方法更新配置信息加载。
-执行方法：Yaconf::update()
-```
-## 添加测试模式
-```
-yaconf在一台机器上只有一套配置。那么如果一台测试机同时对于多个业务方怎么办？于是本着练习的心态，在上面的代码的基础上改造，熟悉代码。
-在研究yaconf的源码上发现，yaconf的主要内容是两个Hashtable, 一个存文件夹里的文件信息，一个存生成的数据。
-于是尝试，增加一个Hashtable，暂时叫做test_ini_containers。
-```
-### 具体实现思路
-1. 在yaconf的配置文件里增加项目yaconf.istest=1 （是否是测试环境 1:测试环境/测试模式）
-2. 如果是测试环境，在R_INIT的时候，执行php_yaconf_create_testini(),这个方法。
-3. php_yaconf_create_testini 方法主要是，用php_yaconf_get读出测试状态下，测试内容的配置信息testconf.directory，找出要加载的测试ini的目录。如果有则进行 初始化test_ini_containers，加载配置文件。
+------
 
-### 读取的方式
-改造Yaconf::get方法，如果是测试场景YACONF_G(istest)，则优先读取test_ini_containers的内容，如果没内容则再从ini_containers查找。
+看了很多php扩展入门的教程，感觉不动手一直在原地踏步，没想过自己以后会成为大牛，至少现在熟悉一下，积累一点知识。
+来微博以来一直在用鸟哥的yaconf，看了看源码，大致的逻辑还是可以理解的。准备在源码的基础上，带着下面的问题，进行大改：
 
-### 练习
- 
+1. 在CLI模式下，一个使用了Yaconf的正在运行的程序，如何更新yaconf的内容。必须每次停止程序，重启一次么？
+
+2. 同一台机器，是否可以根据host和port加载的配置文件？
+目前仅实现在主配置目录同线上更新的同时，在测试模式下，加载一个测试目录。当用Yaconf::get Yaconf::has方法时，优先查找测试目录对应的内容，如果没有则查找祝配置目录)
+
+------
+
+## 增加update方法
+考虑到Yaconf的运行机制是在MINIT, RINIT的时候初始化和检测更新, 而CLI程序仅限于执行一次MINIT和RINIT, 在运行时无法触发更新。 所以通过copy代码，增加了一个方法update，暴露在外部，使用者在CLI代码中执行update方法即可进行同RINIT同样的检测加载ini配置。
 ```php
-yaconf配置文件内容
-     extension = yaconf.so
-     yaconf.directory='/Users/fuyuan1/work_soft/yaconf_dir'
-     yaconf.check_delay=2
-     yaconf.istest=1  //测试环境生效
-
-在/Users/fuyuan1/work_soft/yaconf_dir里面添加testconf.ini文件：
-内容如下：
-    directory="/Users/fuyuan1/work_soft/yaconf_dir_test" 
-    (测试文件目录读取)现在是简单配置，以后写成数组配置，
-     暂时在扩展开发中没找到例子，所以放在了这里
-    
-/Users/fuyuan1/work_soft/yaconf_dir_test目录存放测试配置文件test.ini
-内容如下：
-abc="hello abcdefg"
-
+    ...
+    Yaconf::update();
+    ...
 ```
 
-### 回收资源
-参照例子，在M_SHUTDOWN中销毁test_ini_containers，准备增加R_SHUTDOWN方法，在里面销毁从R_INIT中创建的test_ini_containers的空间。
+## 测试模式
+根据自己的水平，找个小目标进行改造。即上面的第二点。
+```
+先说下原理：在研究yaconf的源码上发现，yaconf的主要内容是两个Hashtable, 一个存文件夹里的文件信息，一个存生成的数据。
+于是尝试，增加一个Hashtable，暂时叫做test_ini_containers。
 
-### 余下问题
-1. 时间匆匆，刚入门有许多东西还不太懂。
+在配置文件中增加两个字段istest和directory_test。
+istest=1表示是测试模式。
+directory_test是测试模式的配置目录，仅在istest=1时有效。
+在RINIT的时候 根据istest=1,和directory_test文件夹目录去初始化test_ini_containers并且读入的内容。
+
+在调用的时候，如果是test模式，首先查找test_ini_containers的内容，如果没有再查找ini_containers的内容。
+
+增加RSHUTDOWN方法，在一次请求结束的时释放资源。
+
+```
+### 测试内容
+
+yaconf config:
+````
+yaconf.directory='/tmp/yaconf_dir'
+yaconf.check_delay=2
+;test mode
+yaconf.istest=1
+yaconf.directory_test='/tmp/yaconf_dir_test'
+````
+#### INI Files
+/tmp/yaconf_dir目录下 foo.ini
+test.ini
+````ini
+abc="yaconf"
+````
+and bar.ini
+````ini
+abc="yaconf bar"
+````
+
+tmp/yaconf_dir_test目录下 foo.ini
+test.ini
+````ini
+abc="yaconf_test"
+````
+````php
+返回的是 tmp/yaconf_dir_test 目录的配置文件对应的内容
+php -r 'var_dump(Yaconf::get("test"));'
+
+返回的是 tmp/yaconf_dir 目录的配置文件对应的内容
+php -r 'var_dump(Yaconf::get("bar"));'
+````
+
+## 余下问题
+1. 时间匆匆，刚入门有许多代码还不太懂。
 2. 内存管理，多线程的相关处理代码没考虑。测试用例没写，稍后抽空补上。
 3. 以后改造测试文件的配置信息，准备修改成测试模式下，实现可以根据host,post 加载不通的配置文件的方式。实现一台机器，多个项目，多个配置场景生效的场合。 
+
+***
+
